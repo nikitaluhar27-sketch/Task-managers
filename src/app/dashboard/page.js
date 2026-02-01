@@ -1,86 +1,63 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Header from "./Header";
+import Sidebar from "./Sidebar";
+import TaskSection from "./TaskSection";
+import CalendarSection from "./CalendarSection";
+import Analysis from "./Analysis";
 
-export default function Dashboard() {
-  const router = useRouter();
-  const [user, setUser] = useState("");
-  const [task, setTask] = useState("");
+export default function DashboardPage() {
+  const today = new Date().toISOString().split('T')[0];
   const [tasks, setTasks] = useState([]);
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [user, setUser] = useState(null);
+  const router = useRouter();
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
-    if (!storedUser) {
-      router.push("/login");
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch (error) {
+        console.error("Invalid user data in localStorage:", error);
+        localStorage.removeItem("user");
+        router.push("/login");
+      }
     } else {
-      setUser(storedUser);
-      const savedTasks = JSON.parse(
-        localStorage.getItem(`tasks-${storedUser}`) || "[]"
-      );
-      setTasks(savedTasks);
+      router.push("/login");
     }
   }, []);
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem(`tasks-${user}`, JSON.stringify(tasks));
+    const storedTasks = localStorage.getItem("tasks");
+    if (storedTasks) {
+      try {
+        setTasks(JSON.parse(storedTasks));
+      } catch (error) {
+        console.error("Invalid tasks data in localStorage:", error);
+        localStorage.removeItem("tasks");
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
   }, [tasks]);
 
-  const addTask = () => {
-    if (!task.trim()) return;
-    setTasks([...tasks, { text: task, completed: false }]);
-    setTask("");
-  };
-
-  const toggleTask = (index) => {
-    const updated = [...tasks];
-    updated[index].completed = !updated[index].completed;
-    setTasks(updated);
-  };
-
-  const progress = tasks.length
-    ? Math.round(
-        (tasks.filter((t) => t.completed).length / tasks.length) * 100
-      )
-    : 0;
-
-  const logout = () => {
-    localStorage.removeItem("user");
-    router.push("/login");
-  };
+  if (!user) return null;
 
   return (
-    <main className="container">
-      <h1>Welcome, {user}</h1>
-      <button onClick={logout}>Logout</button>
-
-      <div className="input-box">
-        <input
-          value={task}
-          onChange={(e) => setTask(e.target.value)}
-          placeholder="New task..."
-        />
-        <button onClick={addTask}>Add</button>
+    <div className="min-h-screen bg-gray-50">
+      <Header user={user} />
+      <div className="flex">
+        <Sidebar />
+        <main className="flex-1 p-6 space-y-6">
+          <TaskSection tasks={tasks} setTasks={setTasks} selectedDate={selectedDate} />
+          <CalendarSection tasks={tasks} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
+          <Analysis tasks={tasks} />
+        </main>
       </div>
-
-      <div className="progress">
-        <div className="progress-bar" style={{ width: `${progress}%` }} />
-      </div>
-      <p>{progress}% Completed</p>
-
-      <ul className="task-list">
-        {tasks.map((t, i) => (
-          <li key={i} className={t.completed ? "done" : ""}>
-            <input
-              type="checkbox"
-              checked={t.completed}
-              onChange={() => toggleTask(i)}
-            />
-            <span>{t.text}</span>
-          </li>
-        ))}
-      </ul>
-    </main>
+    </div>
   );
 }
